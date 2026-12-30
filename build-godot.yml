@@ -1,0 +1,33 @@
+name: Godot APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build
+        run: |
+          set -e
+          U=https://github.com/godotengine/godot-builds/releases/download/4.8-stable
+          wget -q $U/Godot_v4.8-stable_linux.x86_64.zip $U/Godot_v4.8-stable_export_templates.tpz
+          unzip -q Godot_v4.8-stable_linux.x86_64.zip
+          T=$HOME/.local/share/godot/export_templates/4.8.stable
+          mkdir -p $T $HOME/.config/godot app
+          unzip -qj Godot_v4.8-stable_export_templates.tpz -d $T
+          unzip -q VelocityX-godot.zip -d app
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\n' "$JAVA_HOME" "$ANDROID_HOME" > $HOME/.config/godot/editor_settings-4.8.tres
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$PWD/app/debug.jks
+          export GODOT_ANDROID_KEYSTORE_DEBUG_USER=d
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
+          G=$PWD/Godot_v4.8-stable_linux.x86_64
+          $G --headless --path app --import
+          $G --headless --path app --export-debug Android $PWD/VelocityX.apk
+          test -s VelocityX.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VelocityX-godot
+          path: VelocityX.apk
